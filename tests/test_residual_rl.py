@@ -57,7 +57,7 @@ def test_grpo_training_reproducible_across_identical_seeds() -> None:
 
 def test_shielded_residual_rl_improves_over_scripted_policy_with_zero_violations() -> None:
     spec = default_tight_peg_spec()
-    cfg = GrpoConfig(iterations=20, group_size=48, max_steps=150, seed=42)
+    cfg = GrpoConfig(iterations=18, group_size=64, max_steps=125, seed=42)
     policy, history = train_policy_grpo(
         spec,
         cfg,
@@ -75,7 +75,7 @@ def test_shielded_residual_rl_improves_over_scripted_policy_with_zero_violations
         use_safety_shield=False,
         domain_rand=eval_dr,
         num_trials=80,
-        max_steps=150,
+        max_steps=125,
         seed=5555,
     )
     shielded_eval = evaluate_controller(
@@ -86,7 +86,7 @@ def test_shielded_residual_rl_improves_over_scripted_policy_with_zero_violations
         use_safety_shield=True,
         domain_rand=eval_dr,
         num_trials=80,
-        max_steps=150,
+        max_steps=125,
         seed=5555,
     )
     assert shielded_eval.force_violation_episode_count == 0
@@ -95,7 +95,7 @@ def test_shielded_residual_rl_improves_over_scripted_policy_with_zero_violations
 
 def test_residual_rl_outperforms_pure_rl_sample_efficiency() -> None:
     spec = default_tight_peg_spec()
-    cfg = GrpoConfig(iterations=18, group_size=48, max_steps=150, seed=42)
+    cfg = GrpoConfig(iterations=18, group_size=64, max_steps=125, seed=42)
     pure_pol, _ = train_policy_grpo(
         spec, cfg, use_nominal_cad_policy=False, use_safety_shield=False
     )
@@ -109,7 +109,7 @@ def test_residual_rl_outperforms_pure_rl_sample_efficiency() -> None:
         use_safety_shield=False,
         domain_rand=eval_dr,
         num_trials=80,
-        max_steps=150,
+        max_steps=125,
         seed=7777,
     )
     res_eval = evaluate_controller(
@@ -120,7 +120,7 @@ def test_residual_rl_outperforms_pure_rl_sample_efficiency() -> None:
         use_safety_shield=True,
         domain_rand=eval_dr,
         num_trials=80,
-        max_steps=150,
+        max_steps=125,
         seed=7777,
     )
     assert res_eval.insertion_success_count > pure_eval.insertion_success_count

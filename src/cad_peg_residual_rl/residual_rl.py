@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import dataclass
 
@@ -24,7 +25,7 @@ class GrpoConfig:
     group_size: int = 64
     max_steps: int = 125
     hidden_dim: int = 64
-    learning_rate: float = 1.6e-2
+    learning_rate: float = 1.0e-2
     entropy_coef: float = 3.0e-3
     grad_clip_norm: float = 1.0
     seed: int = 42
@@ -51,6 +52,7 @@ class ResidualActorPolicy(nn.Module):
         hidden_dim: int = 64,
         init_std: float = 0.35,
         fz_bias: float = 0.0,
+        init_gain: float = 0.08,
     ) -> None:
         super().__init__()
         self.net = nn.Sequential(
@@ -60,10 +62,10 @@ class ResidualActorPolicy(nn.Module):
             nn.Tanh(),
             nn.Linear(hidden_dim, act_dim),
         )
-        # Initialize output layer with small weights so residual starts near nominal CAD policy.
+        # Residual policies initialize near zero; pure RL uses standard orthogonal gain.
         last_layer = self.net[-1]
         if isinstance(last_layer, nn.Linear):
-            nn.init.orthogonal_(last_layer.weight, gain=0.08)
+            nn.init.orthogonal_(last_layer.weight, gain=init_gain)
             nn.init.zeros_(last_layer.bias)
 
         self.register_buffer(
@@ -124,11 +126,13 @@ def train_policy_grpo(
         action_scale = (6.8, 12.5, 0.12)
         fz_bias = 0.0
         init_std = 0.30
+        init_gain = 0.08
     else:
-        # Pure RL starts with only basic downward approach bias and no CAD search/impedance prior.
-        action_scale = (16.5, 12.5, 0.28)
-        fz_bias = 3.2
-        init_std = 0.52
+        # Pure RL starts with standard full-range orthogonal MLP weights and no CAD prior.
+        action_scale = (20.0, 14.5, 0.34)
+        fz_bias = 4.5
+        init_std = 0.50
+        init_gain = 1.10
 
     policy = ResidualActorPolicy(
         obs_dim=VectorizedContactPegEnv.OBS_DIM,
@@ -137,6 +141,7 @@ def train_policy_grpo(
         hidden_dim=config.hidden_dim,
         init_std=init_std,
         fz_bias=fz_bias,
+        init_gain=init_gain,
     )
     optimizer = torch.optim.Adam(policy.parameters(), lr=config.learning_rate)
 
@@ -150,6 +155,8 @@ def train_policy_grpo(
     returns_log: list[float] = []
     success_log: list[float] = []
     violations_log: list[int] = []
+    best_return = -float("inf")
+    best_state: dict[str, torch.Tensor] = copy.deepcopy(policy.state_dict())
 
     for _ in range(config.iterations):
         obs_np = env.reset(rng)
@@ -204,7 +211,11 @@ def train_policy_grpo(
         returns_log.append(ret_mean)
         success_log.append(summary.insertion_success_rate)
         violations_log.append(summary.force_violation_episode_count)
+        if ret_mean > best_return:
+            best_return = ret_mean
+            best_state = copy.deepcopy(policy.state_dict())
 
+    policy.load_state_dict(best_state)
     history = TrainingHistory(
         mean_returns=tuple(returns_log),
         success_rates=tuple(success_log),

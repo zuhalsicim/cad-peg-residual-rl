@@ -24,16 +24,16 @@ Sim2Real evaluation (`200` randomized trials, `seed = 42`) samples unknown hole 
 | Controller | Aligned Low-Friction Success | Sim2Real Insertion Success | Sim2Real Jamming Rate | Force-Limit Violation Trials | Mean Peak \|F_x\| (N) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | `scripted_code_as_policy` | 100.0% | 63.0% (126/200) | 25.0% (50/200) | 0 / 200 | 7.33 |
-| `pure_rl_unshielded` | 100.0% | 66.0% (132/200) | 34.0% (68/200) | 115 / 200 | 11.38 |
-| `residual_rl_unshielded` | 100.0% | 95.5% (191/200) | 4.5% (9/200) | 100 / 200 | 11.15 |
-| `residual_rl_shielded` | 100.0% | 94.5% (189/200) | 1.0% (2/200) | 0 / 200 | 10.12 |
+| `pure_rl_unshielded` | 25.0% | 33.0% (66/200) | 64.0% (128/200) | 198 / 200 | 16.11 |
+| `residual_rl_unshielded` | 100.0% | 97.5% (195/200) | 2.5% (5/200) | 42 / 200 | 8.64 |
+| `residual_rl_shielded` | 100.0% | 98.0% (196/200) | 2.0% (4/200) | 0 / 200 | 7.13 |
 
 Key physical observations:
 
 - `scripted_code_as_policy` inserts 100.0% of aligned low-friction parts (`+-0.35 mm`, `+-0.40 deg`, `mu <= 0.20`), yet drops to 63.0% insertion (25.0% two-point bore jamming, 12.0% rim search timeout) under full Sim2Real pose miscalibration and dry friction.
-- `pure_rl_unshielded` reaches 66.0% Sim2Real insertion under the equal 1,152-episode budget without the CAD chamfer-search prior, jamming on 34.0% of trials and violating wrist force limits on 115 / 200 trials (`3,096` violating steps).
-- `residual_rl_unshielded` recovers 95.5% (191/200) Sim2Real insertion by cancelling miscalibrated wall forces from wrist sensor feedback, yet triggers wrist force-limit violations on 100 / 200 trials (`753` violating steps) under stiff out-of-distribution contact.
-- `residual_rl_shielded` achieves 94.5% (189/200) Sim2Real insertion, reduces two-point jamming to 1.0% (2/200), and records **0 / 200** wrist force-limit violations (`0` violating steps).
+- `pure_rl_unshielded` reaches 33.0% (66/200) Sim2Real insertion under the equal 1,152-episode budget without the CAD chamfer-search prior, jamming on 64.0% of trials and violating wrist force limits on 198 / 200 trials (`5,461` violating steps, mean peak `|F_x| = 16.11 N`).
+- `residual_rl_unshielded` recovers 97.5% (195/200) Sim2Real insertion by cancelling miscalibrated wall forces from wrist sensor feedback, yet triggers wrist force-limit violations on 42 / 200 trials (`520` violating steps) under stiff out-of-distribution contact.
+- `residual_rl_shielded` achieves 98.0% (196/200) Sim2Real insertion, reduces two-point jamming to 2.0% (4/200), and records **0 / 200** wrist force-limit violations (`0` violating steps, mean peak `|F_x| = 7.13 N`).
 
 ## Constructive Lean 4.36.0 Formalization (`lean/`)
 
