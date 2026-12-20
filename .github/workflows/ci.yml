@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Python ${{ matrix.python-version }} + Lean 4.36.0
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install elan and Lean 4.36.0 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$(tr -d '\r\n' < lean/lean-toolchain)"
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain "${TOOLCHAIN}"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean 4 proof library and shield_oracle binary
+        shell: bash
+        working-directory: lean
+        run: |
+          set -euo pipefail
+          lean --version
+          lake --version
+          lake build
+
+      - name: Audit constructive axioms (0 sorryAx, 0 Classical.choice)
+        shell: bash
+        working-directory: lean
+        run: |
+          set -euo pipefail
+          if grep -rn '\bsorry\b' CadPegSafety/Rational.lean CadPegSafety/WhitneyJamming.lean CadPegSafety/Shield.lean CadPegSafety.lean Main.lean; then
+            echo "Forbidden sorry token found in Lean sources."
+            exit 1
+          fi
+          AXIOMS_OUT="$(lake env lean CadPegSafety/AxiomAudit.lean 2>&1)"
+          printf '%s\n' "${AXIOMS_OUT}"
+          if printf '%s\n' "${AXIOMS_OUT}" | grep -Eq 'sorryAx|Classical\.choice'; then
+            echo "Forbidden axiom (sorryAx or Classical.choice) detected."
+            exit 1
+          fi
+          if printf '%s\n' "${AXIOMS_OUT}" | grep -Eq '(^|: )error:'; then
+            echo "Lean reported an error during AxiomAudit."
+            exit 1
+          fi
+          THEOREM_COUNT="$(printf '%s\n' "${AXIOMS_OUT}" | grep -Ec "^'CadPegSafety\." || true)"
+          echo "Verified ${THEOREM_COUNT} constructive theorems with 0 sorryAx and 0 Classical.choice."
+          test "${THEOREM_COUNT}" -eq 110
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install CPU PyTorch and package dev dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev]"
+
+      - name: Run Ruff lint and format checks
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run strict Mypy type checks
+        run: mypy --strict src tests
+
+      - name: Run pytest suite including 520-state Lean differential oracle check
+        run: pytest -q
+
+      - name: Run CLI benchmark smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cad-peg-residual-rl --trials 80 --iterations 16 --json > /tmp/bench.json
+          python -m json.tool /tmp/bench.json > /dev/null
+
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run dependency review
+        uses: actions/dependency-review-action@v4

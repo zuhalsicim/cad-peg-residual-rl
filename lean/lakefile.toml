@@ -1,0 +1,14 @@
+name = "cad_peg_safety"
+version = "1.0.0"
+description = "Constructive Lean 4.36.0 contact-force cone, Whitney two-point jamming, and residual RL action-projection safety shield proofs (0 sorry, 0 Classical.choice)"
+license = "MIT"
+homepage = "https://zuhalsicimkaradavut.com"
+keywords = ["robotics", "contact-mechanics", "formal-verification", "residual-rl", "lean4"]
+defaultTargets = ["CadPegSafety", "shield_oracle"]
+
+[[lean_lib]]
+name = "CadPegSafety"
+
+[[lean_exe]]
+name = "shield_oracle"
+root = "Main"
